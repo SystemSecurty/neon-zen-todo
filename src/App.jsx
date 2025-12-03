@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Trash2, Check, X, Edit2, Calendar } from 'lucide-react';
+import { Plus, Trash2, Check, X, Edit2, Calendar, Download, Upload } from 'lucide-react';
 
 // --- Veri ve Sabitler ---
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
 // --- Bileşenler ---
 
-// Arka plan animasyonu (Aynı kaldı)
+// Arka plan animasyonu
 const Background = () => (
   <div className="fixed inset-0 -z-10 overflow-hidden bg-gray-900">
     <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900 via-gray-900 to-black"></div>
@@ -31,6 +31,7 @@ export default function App() {
     const saved = localStorage.getItem('neon-weekly-planner');
     return saved ? JSON.parse(saved) : [];
   });
+  const fileInputRef = useRef(null);
 
   // LocalStorage Kayıt
   useEffect(() => {
@@ -45,6 +46,45 @@ export default function App() {
   const todayIndex = getTodayIndex();
 
   // --- Fonksiyonlar ---
+
+  // Verileri JSON dosyası olarak indir
+  const downloadData = () => {
+    const dataStr = JSON.stringify(todos, null, 2);
+    const blob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `plan-yedek-${new Date().toLocaleDateString('tr-TR')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // JSON dosyasından veri yükle
+  const handleFileUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const importedTodos = JSON.parse(e.target.result);
+        if (Array.isArray(importedTodos)) {
+          // Mevcut verilerle birleştir veya direkt değiştir
+          if (window.confirm("Mevcut listenin üzerine yazılacak. Emin misin?")) {
+             setTodos(importedTodos);
+          }
+        } else {
+          alert("Geçersiz dosya formatı!");
+        }
+      } catch (error) {
+        alert("Dosya okunamadı!");
+      }
+    };
+    reader.readAsText(file);
+    // Inputu temizle ki aynı dosyayı tekrar seçebilelim
+    event.target.value = '';
+  };
 
   const addTodo = (text, dayIndex) => {
     const newTodo = {
@@ -73,14 +113,40 @@ export default function App() {
       <Background />
       
       {/* Header */}
-      <div className="mb-8 text-center">
-        <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-400 inline-block">
+      <div className="mb-8 flex flex-col items-center relative">
+        <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-400 inline-block text-center">
           Haftalık Planlayıcı
         </h1>
         <p className="text-gray-400 mt-2 flex justify-center items-center gap-2 text-sm">
           <Calendar size={16} />
           Planlarını düzenle, haftayı yönet.
         </p>
+
+        {/* Yedekleme Butonları (Sağ Üst Köşe) */}
+        <div className="absolute right-0 top-0 flex gap-2">
+          <button
+            onClick={downloadData}
+            title="Yedeği İndir"
+            className="p-2 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 hover:border-purple-500/50 transition-all text-gray-300 hover:text-purple-300"
+          >
+            <Download size={20} />
+          </button>
+          <button
+            onClick={() => fileInputRef.current.click()}
+            title="Yedek Yükle"
+            className="p-2 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 hover:border-purple-500/50 transition-all text-gray-300 hover:text-purple-300"
+          >
+            <Upload size={20} />
+          </button>
+          {/* Gizli dosya inputu */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept=".json"
+            className="hidden"
+          />
+        </div>
       </div>
 
       {/* Grid Yapısı: Masaüstünde 7 kolon, Mobilde tek kolon */}
